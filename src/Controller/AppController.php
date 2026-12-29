@@ -26,7 +26,7 @@ final class AppController extends AbstractController
             'embed' => $request->query->getBoolean('embed'),
             'csrf' => $this->csrf->token(),
             'adminCsrf' => $this->csrf->adminToken($request),
-            'apiBase' => $this->generateUrl('catlyn_data_import_app').'/api',
+            'apiBase' => rtrim($this->generateUrl('catlyn_data_import_app'), '/').'/api',
             'canManage' => AccessGuard::canManage($user),
             'userName' => $user->getName(),
             'openTemplate' => $request->query->getInt('template') ?: null,

@@ -34,6 +34,7 @@ final class TemplateConfig
                 'jsonPath' => '',
                 'uploadedFile' => '',
                 'uploadedName' => '',
+                'uploadedAt' => null,
             ],
             'resolver' => [
                 'match' => ['type' => 'field', 'settings' => []],

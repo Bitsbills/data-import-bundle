@@ -7,7 +7,8 @@ namespace Catlyn\DataImportBundle\Mapping;
 /**
  * Describes one setting of an operator, target or match strategy, so the template editor can show a form for it
  * without knowing the class. Types: text, number, checkbox, select, field (a field of the template's class),
- * class (a data object class), column (a column of the file), unit (a quantity value unit), language.
+ * class (a data object class), column (a column of the file), unit (a quantity value unit), language, textarea,
+ * csGroup / csKey (a group / key of the Classification Store field chosen in the same form).
  */
 final class SettingsField
 {

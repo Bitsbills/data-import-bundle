@@ -43,8 +43,8 @@ final class ClassificationStoreTarget extends AbstractTarget implements SheetHin
     {
         return [
             new SettingsField('field', 'Classification Store field', 'field', required: true),
-            new SettingsField('group', 'Group', 'text', help: 'Name or id of the group.', required: true),
-            new SettingsField('key', 'Key', 'text', help: 'Name or id of the key.', required: true),
+            new SettingsField('group', 'Group', 'csGroup', help: 'Name or id of the group.', required: true),
+            new SettingsField('key', 'Key', 'csKey', help: 'Name or id of the key.', required: true),
             new SettingsField('language', 'Language', 'language', help: 'Empty: the value for all languages.'),
             new SettingsField('emptyCell', 'Empty cell', 'select', 'keep', ['keep' => 'Keeps the current value', 'clear' => 'Clears the value']),
         ];

@@ -32,7 +32,7 @@ final class QuantityValueOperator extends AbstractOperator implements SheetHintI
     public function settings(): array
     {
         return [
-            new SettingsField('unitSource', 'Unit', 'select', 'static', ['static' => 'Always the same unit', 'column' => 'From another column', 'value' => 'Written in the cell (12 kg)']),
+            new SettingsField('unitSource', 'Unit comes from', 'select', 'static', ['static' => 'Always the same unit', 'column' => 'From another column', 'value' => 'Written in the cell (12 kg)']),
             new SettingsField('unit', 'Unit', 'unit', help: 'Abbreviation or id of the unit, for "always the same unit". Also the unit when the cell has none.'),
             new SettingsField('unitColumn', 'Unit column', 'column'),
             new SettingsField('min', 'Smallest allowed', 'number', 0),
@@ -91,7 +91,9 @@ final class QuantityValueOperator extends AbstractOperator implements SheetHintI
             $hint->number = true;
             $hint->min = \array_key_exists('min', $settings) ? self::float($settings, 'min') : 0.0;
             $abbr = $unit !== '' ? (self::unit($unit)?->getAbbreviation() ?? $unit) : '';
-            $hint->note('A number'.($abbr !== '' ? ' in '.$abbr : '').'.');
+            if (!array_filter($hint->notes, static fn ($n) => str_starts_with($n, 'A number'))) {
+                $hint->note('A number'.($abbr !== '' ? ' in '.$abbr : '').'.');
+            }
         } elseif ($source === 'value') {
             $hint->note('A number and its unit, e.g. 12.5 kg.');
         }

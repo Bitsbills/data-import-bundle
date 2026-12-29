@@ -1,1 +1,39 @@
-<!doctype html><title>Data Import</title><div id="app"></div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Data Import · Catlyn</title>
+    <link rel="icon" href="{{ asset('bundles/catlyndataimport/img/data-import.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ asset('bundles/catlyndataimport/css/data-import.css') }}">
+</head>
+<body class="cdi{{ embed ? ' cdi--embed' : '' }}">
+    <div class="cdi-layout">
+        <aside class="cdi-side" aria-label="Import templates">
+            <div class="cdi-side__head">
+                <h1 class="cdi-side__title">Data Import</h1>
+                <input type="search" id="cdi-search" class="cdi-input" placeholder="Find a template" aria-label="Find a template">
+                <div class="cdi-side__actions" id="cdi-side-actions"></div>
+            </div>
+            <nav id="cdi-list" class="cdi-list" aria-live="polite"></nav>
+        </aside>
+        <main id="cdi-main" class="cdi-main" tabindex="-1" aria-busy="true">
+            <div class="cdi-loading" role="status"><span class="cdi-spinner" aria-hidden="true"></span> Loading…</div>
+            <noscript><p class="cdi-callout cdi-callout--error">This page needs JavaScript to work.</p></noscript>
+        </main>
+    </div>
+    <div id="cdi-toast" class="cdi-toast" role="status" aria-live="polite"></div>
+
+    <script type="application/json" id="cdi-config">{{ {
+        api: apiBase,
+        csrf: csrf,
+        adminCsrf: adminCsrf,
+        canManage: canManage,
+        user: userName,
+        openTemplate: openTemplate,
+        embed: embed
+    }|json_encode|raw }}</script>
+    <script src="{{ asset('bundles/catlyndataimport/js/data-import.js') }}"></script>
+</body>
+</html>
