@@ -1,0 +1,89 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Catlyn\DataImportBundle\:
+        resource: '../src/'
+        exclude:
+            - '../src/CatlynDataImportBundle.php'
+            - '../src/DependencyInjection/'
+            - '../src/Event/'
+            - '../src/Exception/'
+            - '../src/Import/RowContext.php'
+            - '../src/Import/RowData.php'
+            - '../src/Import/RowOutcome.php'
+            - '../src/Import/RowProblems.php'
+            - '../src/Mapping/ColumnHint.php'
+            - '../src/Mapping/SettingsField.php'
+            - '../src/Mapping/Values.php'
+            - '../src/Message/'
+            - '../src/Migrations/'
+            - '../src/Run/Run.php'
+            - '../src/Schedule/CronExpression.php'
+            - '../src/Source/Table.php'
+            - '../src/Template/Template.php'
+            - '../src/Template/TemplateConfig.php'
+
+    Catlyn\DataImportBundle\Controller\:
+        resource: '../src/Controller/'
+        public: true
+        tags: ['controller.service_arguments']
+
+
+    Catlyn\DataImportBundle\Template\TemplateRepository:
+        public: true
+        arguments: { $db: '@doctrine.dbal.default_connection' }
+
+    Catlyn\DataImportBundle\Run\RunRepository:
+        public: true
+        arguments: { $db: '@doctrine.dbal.default_connection' }
+
+    Catlyn\DataImportBundle\Run\RowQueue:
+        arguments: { $db: '@doctrine.dbal.default_connection' }
+
+    Catlyn\DataImportBundle\Sheet\ObjectValueList:
+        arguments: { $db: '@doctrine.dbal.default_connection' }
+
+    Catlyn\DataImportBundle\Import\RowImporter:
+        public: true
+        arguments: { $db: '@doctrine.dbal.default_connection' }
+
+    Catlyn\DataImportBundle\Run\ImportRunner:
+        public: true
+        arguments:
+            $bus: '@?messenger.default_bus'
+            $logger: '@?logger'
+        tags: [{ name: monolog.logger, channel: catlyn_data_import }]
+
+    Catlyn\DataImportBundle\Asset\AssetDownloads:
+        public: true
+        arguments:
+            $db: '@doctrine.dbal.default_connection'
+            $bus: '@?messenger.default_bus'
+            $logger: '@?logger'
+            $background: '%catlyn_data_import.assets_in_background%'
+        tags: [{ name: monolog.logger, channel: catlyn_data_import }]
+
+    Catlyn\DataImportBundle\Source\SourceLocator:
+        public: true
+        arguments:
+            $storageDir: '%catlyn_data_import.storage_dir%'
+            $projectDir: '%kernel.project_dir%'
+
+    Catlyn\DataImportBundle\Security\AccessGuard:
+        arguments: { $security: '@?security.helper' }
+
+    Catlyn\DataImportBundle\Security\CsrfGuard:
+        arguments: { $adminCsrf: '@?Catlyn\Bundle\AdminBundle\Security\CsrfProtectionHandler' }
+
+    Catlyn\DataImportBundle\Schedule\ScheduleTask:
+        arguments: { $keepRuns: '%catlyn_data_import.keep_runs%' }
+        tags: [{ name: catlyn.maintenance.task, type: catlyn_data_import }]
+
+    Catlyn\DataImportBundle\Installer\Installer:
+        public: true
+        arguments:
+            $bundle: "@=service('kernel').getBundle('CatlynDataImportBundle')"
+            $db: '@doctrine.dbal.default_connection'

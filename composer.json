@@ -1,0 +1,68 @@
+{
+    "name": "catlyn/data-import-bundle",
+    "description": "Data import for Catlyn: import Excel, CSV and JSON files into data objects through saved templates, with strict validation, a run log and Excel sheets with dropdowns",
+    "type": "catlyn-bundle",
+    "license": "GPL-3.0-only",
+    "homepage": "https://catlyn.io",
+    "keywords": [
+        "catlyn",
+        "pim",
+        "import",
+        "excel",
+        "csv",
+        "data-importer"
+    ],
+    "support": {
+        "issues": "https://github.com/catlynmdm/data-import-bundle/issues",
+        "source": "https://github.com/catlynmdm/data-import-bundle"
+    },
+    "authors": [
+        {
+            "name": "Vezo Labs",
+            "homepage": "https://vezolabs.com"
+        }
+    ],
+    "require": {
+        "php": "~8.4.0 || ~8.5.0 || ~8.6.0",
+        "ext-json": "*",
+        "catlyn/admin-ui-classic-bundle": "^1.0",
+        "catlyn/catlyn": "^1.0",
+        "doctrine/dbal": "^4.0",
+        "phpoffice/phpspreadsheet": "^5.0",
+        "symfony/console": "^7.4",
+        "symfony/doctrine-messenger": "^7.4",
+        "symfony/event-dispatcher": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/http-client": "^7.4",
+        "symfony/messenger": "^7.4",
+        "symfony/security-csrf": "^7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Catlyn\\DataImportBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Catlyn\\DataImportBundle\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "catlyn": {
+            "bundles": [
+                "Catlyn\\DataImportBundle\\CatlynDataImportBundle"
+            ]
+        },
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
