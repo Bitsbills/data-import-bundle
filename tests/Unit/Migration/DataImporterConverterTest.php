@@ -89,8 +89,8 @@ final class DataImporterConverterTest extends TestCase
         self::assertSame('colours', $mappings['Colours']['target']['settings']['field']);
         self::assertSame([], $mappings['Note']['operators']);
         self::assertSame([
-            'Data source: Upload the file again (uploaded files are not migrated).',
-            'Mapping "Key": Used as the key of new objects (Finding objects › key).',
+            'Source: Upload the file again (uploaded files are not migrated).',
+            'Mapping "Key": Used as the key of new objects (Resolver › key).',
         ], $conversion->notes);
     }
 

@@ -90,7 +90,7 @@ final class DataImporterConverter
      */
     private function source(array $pimcore, array $source, ConversionContext $context): array
     {
-        $context->where = 'Data source';
+        $context->where = 'Source';
         $loader = (array) ($pimcore['loaderConfig'] ?? []);
         $settings = (array) ($loader['settings'] ?? []);
         switch ($type = (string) ($loader['type'] ?? 'upload')) {
@@ -112,7 +112,7 @@ final class DataImporterConverter
                 $context->note(\sprintf('Loader "%s" (%s) has no equivalent: upload the file, or give a file path or URL.', $type, self::describe($settings)));
         }
 
-        $context->where = 'File format';
+        $context->where = 'Source, format';
         $interpreter = (array) ($pimcore['interpreterConfig'] ?? []);
         $settings = (array) ($interpreter['settings'] ?? []);
         switch ($format = (string) ($interpreter['type'] ?? 'xlsx')) {
@@ -147,7 +147,7 @@ final class DataImporterConverter
      */
     private function resolver(array $pimcore, array $resolver, ConversionContext $context): array
     {
-        $context->where = 'Finding objects';
+        $context->where = 'Resolver';
         $loading = (array) ($pimcore['loadingStrategy'] ?? []);
         $settings = (array) ($loading['settings'] ?? []);
         $match = $this->custom(PimcoreConverterInterface::LOADING_STRATEGY, $loading, $context);
@@ -170,7 +170,7 @@ final class DataImporterConverter
         }
         $resolver['match'] = $match;
 
-        $context->where = 'Folder of new objects';
+        $context->where = 'Resolver, folder of new objects';
         $location = (array) ($pimcore['createLocationStrategy'] ?? []);
         $settings = (array) ($location['settings'] ?? []);
         $folder = $this->custom(PimcoreConverterInterface::LOCATION, $location, $context);
@@ -203,7 +203,7 @@ final class DataImporterConverter
             $context->note(\sprintf('Existing objects stay in their folder (Pimcore moved them: "%s").', $update));
         }
 
-        $context->where = 'Publishing';
+        $context->where = 'Resolver, publishing';
         $publishing = (string) (($pimcore['publishingStrategy'] ?? [])['type'] ?? 'alwaysPublish');
         $resolver['publish'] = match ($publishing) {
             'alwaysPublish' => 'always',
@@ -237,7 +237,7 @@ final class DataImporterConverter
             if (($target['type'] ?? 'direct') === 'direct' && \in_array($field, ['key', 'published'], true)) {
                 if ($field === 'key') {
                     $keyColumn = $columns[0] ?? null;
-                    $context->note('Used as the key of new objects (Finding objects › key).');
+                    $context->note('Used as the key of new objects (Resolver › key).');
                 } else {
                     $context->note('Publishing follows the template\'s rule; the column is not imported.');
                 }
