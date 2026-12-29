@@ -45,8 +45,25 @@ class SheetBuilder
     {
         $class = Resolver::classDefinition($template->className);
         $columns = [];
-        $add = static function (string $header, bool $required, ColumnHint $hint, string $label) use (&$columns): void {
-            $key = mb_strtolower(trim($header));
+        $positions = []; // columns referenced by position (0 = first), e.g. in templates migrated from Pimcore
+        $add = static function (int|string $ref, bool $required, ColumnHint $hint, string $label) use (&$columns, &$positions): void {
+            if (\is_int($ref)) {
+                if ($ref < 0) {
+                    return;
+                }
+                if (isset($positions[$ref])) {
+                    $positions[$ref]['required'] = $positions[$ref]['required'] || $required;
+                    if (preg_match('/^Column \d+$/', $positions[$ref]['header'])) { // the identifier without a name
+                        $positions[$ref] = ['header' => $label, 'hint' => $hint, 'label' => $label] + $positions[$ref];
+                    }
+
+                    return;
+                }
+                $positions[$ref] = ['header' => $label !== '' ? $label : 'Column '.($ref + 1), 'required' => $required, 'hint' => $hint, 'label' => $label];
+
+                return;
+            }
+            $key = mb_strtolower(trim($ref));
             if ($key === '') {
                 return;
             }
@@ -55,15 +72,16 @@ class SheetBuilder
 
                 return;
             }
-            $columns[$key] = ['header' => $header, 'required' => $required, 'hint' => $hint, 'label' => $label];
+            $columns[$key] = ['header' => $ref, 'required' => $required, 'hint' => $hint, 'label' => $label];
         };
+        $isRef = static fn (mixed $ref): bool => \is_int($ref) || (\is_string($ref) && $ref !== '');
 
         $match = $template->resolver()['match'];
         $idColumn = $match['settings']['column'] ?? null;
-        if (\is_string($idColumn) && $idColumn !== '') {
+        if ($isRef($idColumn)) {
             $hint = new ColumnHint();
             $hint->note('Identifies the object: rows with a known value update it, others create a new one.');
-            $label = $this->strategies->has($match['type']) ? $this->strategies->get($match['type'])->identifierLabel($match['settings']) : $idColumn;
+            $label = $this->strategies->has($match['type']) ? $this->strategies->get($match['type'])->identifierLabel($match['settings']) : (string) $idColumn;
             $add($idColumn, true, $hint, $label);
         }
 
@@ -95,27 +113,35 @@ class SheetBuilder
             if ($mapping['required'] === 'new') {
                 $hint->note('Required for new objects.');
             }
-            $named = array_values(array_filter($mapping['columns'], 'is_string'));
-            foreach ($named as $i => $column) {
+            $named = array_values(array_filter($mapping['columns'], $isRef));
+            foreach ($named as $column) {
                 // the hint belongs to a single column; several columns of one mapping just get a note
                 $add($column, $required, \count($named) === 1 ? $hint : self::noted('Part of "'.$mapping['label'].'".'), $mapping['label']);
             }
             foreach ($mapping['operators'] as $operator) {
-                if ($operator['type'] === 'quantityValue' && ($operator['settings']['unitSource'] ?? '') === 'column' && \is_string($operator['settings']['unitColumn'] ?? null)) {
+                if ($operator['type'] === 'quantityValue' && ($operator['settings']['unitSource'] ?? '') === 'column' && $isRef($operator['settings']['unitColumn'] ?? null)) {
                     $add($operator['settings']['unitColumn'], false, self::noted('The unit of "'.$mapping['label'].'", e.g. kg.'), $mapping['label'].' unit');
                 }
             }
         }
         $folder = $template->resolver()['folder'];
-        if (($folder['type'] ?? '') === 'column' && \is_string($folder['column'] ?? null)) {
+        if (($folder['type'] ?? '') === 'column' && $isRef($folder['column'] ?? null)) {
             $add($folder['column'], false, self::noted('Folder of new objects, below '.($folder['path'] ?: '/').'. Use / for sub-folders.'), 'Folder');
         }
         $keyColumn = $template->resolver()['key']['column'] ?? null;
-        if (\is_string($keyColumn) && $keyColumn !== '') {
+        if ($isRef($keyColumn)) {
             $add($keyColumn, true, self::noted('The object key (name in the tree) of new objects.'), 'Key');
         }
 
-        return array_values($columns);
+        if ($positions === []) {
+            return array_values($columns);
+        }
+        $ordered = [];
+        for ($i = 0, $last = max(array_keys($positions)); $i <= $last; ++$i) {
+            $ordered[] = $positions[$i] ?? ['header' => 'Column '.($i + 1).' (not imported)', 'required' => false, 'hint' => new ColumnHint(), 'label' => ''];
+        }
+
+        return [...$ordered, ...array_values($columns)];
     }
 
     public function build(Template $template): string

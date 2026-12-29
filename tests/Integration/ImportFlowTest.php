@@ -263,6 +263,55 @@ final class ImportFlowTest extends KernelTestCase
 
     // ---------------------------------------------------------------------------------------------------------------
 
+    public function testMigratedDataImporterConfigurationImports(): void
+    {
+        $store = DataObject\Classificationstore\StoreConfig::getByName(TestCatalog::STORE);
+        $group = DataObject\Classificationstore\GroupConfig::getByName(TestCatalog::GROUP, $store->getId());
+        $key = DataObject\Classificationstore\KeyConfig::getByName('maxWeight', $store->getId());
+        $direct = static fn (string $field, string $language = '') => ['type' => 'direct', 'settings' => ['fieldName' => $field, 'language' => $language, 'writeIfSourceIsEmpty' => false, 'writeIfTargetIsNotEmpty' => true]];
+        $pimcore = [
+            'general' => ['active' => true, 'type' => 'dataImporterDataObject', 'name' => 'DI test migrated '.uniqid(), 'group' => 'DI tests'],
+            'loaderConfig' => ['type' => 'upload', 'settings' => []],
+            'interpreterConfig' => ['type' => 'xlsx', 'settings' => ['skipFirstRow' => true, 'sheetName' => 'Products']],
+            'resolverConfig' => [
+                'elementType' => 'dataObject',
+                'dataObjectClassId' => DataObject\ClassDefinition::getByName('DiProduct')->getId(),
+                'loadingStrategy' => ['type' => 'attribute', 'settings' => ['dataSourceIndex' => '0', 'attributeName' => 'sku', 'language' => '']],
+                'createLocationStrategy' => ['type' => 'staticPath', 'settings' => ['path' => self::FOLDER.'/Migrated']],
+                'publishingStrategy' => ['type' => 'alwaysPublish', 'settings' => []],
+            ],
+            'mappingConfig' => [
+                ['label' => 'SKU', 'dataSourceIndex' => ['0'], 'dataTarget' => $direct('sku'), 'transformationPipeline' => [['type' => 'trim', 'settings' => ['mode' => 'both']]]],
+                ['label' => 'Name', 'dataSourceIndex' => ['1'], 'dataTarget' => $direct('name', 'en'), 'transformationPipeline' => [['type' => 'trim', 'settings' => ['mode' => 'both']]]],
+                ['label' => 'Price', 'dataSourceIndex' => ['2'], 'dataTarget' => $direct('price'), 'transformationPipeline' => [['type' => 'numeric', 'settings' => []]]],
+                ['label' => 'Brand', 'dataSourceIndex' => ['3'], 'dataTarget' => $direct('brand'), 'transformationPipeline' => [['type' => 'loadDataObject', 'settings' => ['loadStrategy' => 'attribute', 'attributeDataObjectClassId' => DataObject\ClassDefinition::getByName('DiBrand')->getId(), 'attributeName' => 'name']]]],
+                ['label' => 'Max weight', 'dataSourceIndex' => ['4'], 'dataTarget' => ['type' => 'classificationstore', 'settings' => ['fieldName' => 'attributes', 'keyId' => $group->getId().'-'.$key->getId(), 'language' => '']], 'transformationPipeline' => [['type' => 'quantityValue', 'settings' => ['unitSourceSelect' => 'static', 'staticUnitSelect' => 'di-kg']]]],
+            ],
+            'executionConfig' => ['cronDefinition' => ''],
+        ];
+        $conversion = static::getContainer()->get(\Catlyn\DataImportBundle\Migration\DataImporterConverter::class)->convert($pimcore);
+        self::assertSame('DiProduct', $conversion->className);
+        $template = $this->templates()->save(new Template(null, $conversion->name, $conversion->className, $conversion->config, $conversion->group));
+        self::assertSame([], static::getContainer()->get(\Catlyn\DataImportBundle\Template\TemplateValidator::class)->problems($template));
+
+        // the Excel sheet has the mapping labels at the columns' positions
+        $sheet = self::$dir.'/migrated-sheet.xlsx';
+        file_put_contents($sheet, static::getContainer()->get(SheetBuilder::class)->build($template));
+        self::assertSame(['SKU *', 'Name', 'Price', 'Brand', 'Max weight'], IOFactory::load($sheet)->getSheet(0)->rangeToArray('A1:E1')[0]);
+
+        $file = Sheets::xlsx(self::$dir.'/migrated.xlsx', ['SKU *', 'Name', 'Price', 'Brand', 'Max weight'], [
+            ['M-1', 'Migrated walker', '75', 'DI-Ortho', '110'],
+            ['M-2', 'Migrated chair', '-5', 'Nobody', '12'],
+        ]);
+        $run = $this->runner()->start($template, $file, sync: true);
+        self::assertSame([2, 1, 1], [$run->total, $run->created, $run->refused], (string) $run->message);
+        $product = $this->product('M-1');
+        self::assertSame(self::FOLDER.'/Migrated/', $product->getPath());
+        self::assertSame('DI-Ortho', $product->get('brand')->get('name'));
+        self::assertEqualsWithDelta(110.0, $this->attribute($product, 'maxWeight')->getValue(), 0.001);
+        self::assertStringContainsString('Brand "Nobody"', $this->refusals($run)['M-2'], 'negative prices pass, as in Pimcore; the unknown brand refuses the row');
+    }
+
     private function template(array $processing = []): Template
     {
         $direct = static fn (string $field, array $more = []) => ['type' => 'direct', 'settings' => ['field' => $field] + $more];
