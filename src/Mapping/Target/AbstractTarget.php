@@ -8,6 +8,7 @@ use Catlyn\DataImportBundle\Exception\InvalidTemplateException;
 use Catlyn\DataImportBundle\Mapping\ColumnHint;
 use Catlyn\DataImportBundle\Mapping\FieldConverter;
 use Catlyn\DataImportBundle\Mapping\TargetInterface;
+use Catlyn\DataImportBundle\Sheet\ObjectValueList;
 use Catlyn\Model\DataObject\ClassDefinition;
 use Catlyn\Model\DataObject\ClassDefinition\Data;
 use Catlyn\Tool;
@@ -60,9 +61,9 @@ abstract class AbstractTarget implements TargetInterface
     }
 
     /** What the sheet shows for a field: options, Yes/No, number limits. */
-    public static function hintForField(Data $field, FieldConverter $converter, ColumnHint $hint): void
+    public static function hintForField(Data $field, FieldConverter $converter, ColumnHint $hint, ?ObjectValueList $lists = null): void
     {
-        $options = $converter->options($field);
+        $options = $converter->optionLabels($field);
         if ($options !== null) {
             $hint->list = $options;
             if ($field instanceof Data\Multiselect) {
@@ -84,8 +85,14 @@ abstract class AbstractTarget implements TargetInterface
             $hint->note($unit ? \sprintf('A number in %s (or a number and unit, e.g. 12 %1$s).', $unit->getAbbreviation()) : 'A number and its unit, e.g. 12 kg.');
         } elseif ($field instanceof Data\Input && $field->getColumnLength() > 0) {
             $hint->note(\sprintf('At most %d characters.', $field->getColumnLength()));
-        } elseif ($field instanceof Data\ManyToManyObjectRelation || $field instanceof Data\ManyToManyRelation) {
-            $hint->note('Paths or ids, several separated with |.');
+        } elseif ($field instanceof Data\ManyToOneRelation || $field instanceof Data\ManyToManyObjectRelation || $field instanceof Data\ManyToManyRelation) {
+            $classes = method_exists($field, 'getClasses') ? array_values(array_filter(array_map(static fn ($c) => (string) ($c['classes'] ?? ''), $field->getClasses()))) : [];
+            $many = !$field instanceof Data\ManyToOneRelation;
+            if ($lists !== null && \count($classes) === 1 && ($keys = $lists->values('field', $classes[0], 'key')) !== null) {
+                $hint->list = $keys;
+                $hint->strict = !$many;
+            }
+            $hint->note($many ? 'Object keys, paths or ids, several separated with |.' : 'Object key, path or id.');
         }
     }
 }

@@ -10,6 +10,7 @@ use Catlyn\DataImportBundle\Message\ProcessBatch;
 use Catlyn\DataImportBundle\MessageHandler\DownloadAssetsHandler;
 use Catlyn\DataImportBundle\MessageHandler\RunHandlers;
 use Catlyn\DataImportBundle\Run\ImportRunner;
+use Catlyn\DataImportBundle\Sheet\SheetBuilder;
 use Catlyn\DataImportBundle\Run\Run;
 use Catlyn\DataImportBundle\Run\RunRepository;
 use Catlyn\DataImportBundle\Template\Template;
@@ -22,6 +23,7 @@ use Catlyn\Model\DataObject\Concrete;
 use Catlyn\Model\DataObject\Data\QuantityValue;
 use Catlyn\Test\KernelTestCase;
 use Doctrine\DBAL\Connection;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Symfony\Component\Messenger\Transport\TransportInterface;
 
 /**
@@ -70,7 +72,7 @@ final class ImportFlowTest extends KernelTestCase
         TestCatalog::ensure();
         TestCatalog::clean(self::FOLDER);
         $this->db()->executeStatement("DELETE FROM catlyn_data_import_template WHERE name LIKE 'DI test%'");
-        foreach (['ACME', 'Ortho'] as $name) {
+        foreach (['DI-ACME', 'DI-Ortho'] as $name) {
             $this->object('DiBrand', self::FOLDER.'/Brands', $name, ['name' => $name]);
         }
         foreach (['Walkers', 'Rollators'] as $name) {
@@ -84,6 +86,7 @@ final class ImportFlowTest extends KernelTestCase
         TestCatalog::clean(self::FOLDER);
         $assets = Asset::getByPath(self::FOLDER);
         $assets?->delete();
+        $this->db()->executeStatement("DELETE FROM catlyn_data_import_template WHERE name LIKE 'DI test%'");
         parent::tearDown();
     }
 
@@ -94,12 +97,12 @@ final class ImportFlowTest extends KernelTestCase
 
         // 1. new products: one good, five with a wrong value
         $file = Sheets::xlsx(self::$dir.'/first.xlsx', self::HEADERS, [
-            ['A-1', 'Walker Light', '99.50', '5', 'Yes', 'Red', 'ACME', 'Walkers | Rollators', '120', 'Yes', 'Aluminium', 'Black|Grey', $image, '2026-03-01'],
-            ['A-2', 'Walker Two', 'abc', '1', 'Yes', 'Red', 'ACME', 'Walkers', '', '', '', '', '', ''],
-            ['A-3', 'Walker Three', '10', '1', 'No', 'Blue', 'ACME', 'Walkers', '', '', 'Wood', '', '', ''],
+            ['A-1', 'Walker Light', '99.50', '5', 'Yes', 'Red', 'DI-ACME', 'Walkers | Rollators', '120', 'Yes', 'Aluminium', 'Black|Grey', $image, '2026-03-01'],
+            ['A-2', 'Walker Two', 'abc', '1', 'Yes', 'Red', 'DI-ACME', 'Walkers', '', '', '', '', '', ''],
+            ['A-3', 'Walker Three', '10', '1', 'No', 'Blue', 'DI-ACME', 'Walkers', '', '', 'Wood', '', '', ''],
             ['A-4', 'Walker Four', '10', '1', 'No', 'Blue', 'Nope', 'Walkers', '', '', '', '', '', ''],
-            ['A-5', '', '10', '1', 'No', 'Blue', 'ACME', 'Walkers', '', '', '', '', '', ''],
-            ['A-6', 'Walker Six', '10', '1.5', 'maybe', 'Green', 'ACME', 'Shoes', '-3', '', '', 'Pink', 'not-a-url', '31.02.2026'],
+            ['A-5', '', '10', '1', 'No', 'Blue', 'DI-ACME', 'Walkers', '', '', '', '', '', ''],
+            ['A-6', 'Walker Six', '10', '1.5', 'maybe', 'Green', 'DI-ACME', 'Shoes', '-3', '', '', 'Pink', 'not-a-url', '31.02.2026'],
         ]);
         $run = $this->runner()->start($template, $file, sync: true);
         self::assertSame(Run::FINISHED, $run->status, (string) $run->message);
@@ -121,7 +124,7 @@ final class ImportFlowTest extends KernelTestCase
         self::assertSame(5, (int) $product->get('stock'));
         self::assertTrue($product->get('active'));
         self::assertSame('red', $product->get('color'));
-        self::assertSame('ACME', $product->get('brand')->get('name'));
+        self::assertSame('DI-ACME', $product->get('brand')->get('name'));
         self::assertSame(['Walkers', 'Rollators'], array_map(static fn ($c) => $c->get('name'), $product->get('categories')));
         self::assertSame('2026-03-01', $product->get('released')->format('Y-m-d'));
         self::assertTrue($product->isPublished());
@@ -144,7 +147,7 @@ final class ImportFlowTest extends KernelTestCase
         // 2. update: new price, empty cells keep the values; a second product with the same photo
         $file = Sheets::xlsx(self::$dir.'/second.xlsx', self::HEADERS, [
             ['A-1', '', '12', '', '', '', '', '', '', '', '', '', '', ''],
-            ['A-7', 'Rollator', '150', '2', 'No', 'Blue', 'Ortho', 'Rollators', '0.13', 'No', 'Steel', 'Blue', $image, ''],
+            ['A-7', 'Rollator', '150', '2', 'No', 'Blue', 'DI-Ortho', 'Rollators', '0.13', 'No', 'Steel', 'Blue', $image, ''],
         ]);
         $run = $this->runner()->start($template, $file, sync: true);
         self::assertSame([1, 1, 0, 0], [$run->created, $run->updated, $run->unchanged, $run->refused], json_encode($this->refusals($run)));
@@ -165,12 +168,51 @@ final class ImportFlowTest extends KernelTestCase
         self::assertSame(1, $this->countSku('A-7'));
     }
 
+    public function testExcelSheetForTheTemplate(): void
+    {
+        $content = static::getContainer()->get(SheetBuilder::class)->build($this->template());
+        $file = self::$dir.'/sheet.xlsx';
+        file_put_contents($file, $content);
+        $book = IOFactory::load($file);
+        self::assertSame(['Products', 'Instructions', 'Lists'], $book->getSheetNames());
+        $data = $book->getSheet(0);
+        $headers = $data->rangeToArray('A1:N1')[0];
+        self::assertSame(['SKU *', 'Name *', 'Price *', 'Stock', 'Active', 'Color', 'Brand', 'Categories', 'Max weight', 'Foldable', 'Material', 'Colours', 'Images', 'Released'], $headers);
+
+        $lists = [];
+        foreach ($book->getSheetByName('Lists')->toArray() as $i => $row) {
+            foreach ($row as $c => $value) {
+                if ($i === 0) {
+                    $lists[$c] = ['name' => $value, 'values' => []];
+                } elseif ($value !== null) {
+                    $lists[$c]['values'][] = $value;
+                }
+            }
+        }
+        $byName = array_column($lists, 'values', 'name');
+        self::assertSame(['Yes', 'No'], $byName['Active']);
+        self::assertSame(['Red', 'Blue'], $byName['Color'], 'option labels, which the import accepts too');
+        self::assertSame([], array_diff(['DI-ACME', 'DI-Ortho'], $byName['Brand']));
+        self::assertSame(['Rollators', 'Walkers'], $byName['Categories']);
+        self::assertSame(['Aluminium', 'Steel'], $byName['Material']);
+        self::assertSame(['Black', 'Grey', 'Blue'], $byName['Colours']);
+
+        $validations = $data->getDataValidationCollection();
+        self::assertSame('decimal', $validations['C2:C5001']->getType(), 'price: numbers only');
+        self::assertSame('0', $validations['C2:C5001']->getFormula1());
+        self::assertSame('whole', $validations['D2:D5001']->getType(), 'stock: whole numbers');
+        self::assertSame('stop', $validations['F2:F5001']->getErrorStyle(), 'a select only takes its options');
+        self::assertSame('warning', $validations['H2:H5001']->getErrorStyle(), 'several categories can be written in one cell');
+        self::assertStringContainsString('Several values', $data->getComment('L1')->getText()->getPlainText());
+        self::assertStringContainsString('Max. user weight', $book->getSheetByName('Instructions')->getCell('C18')->getValue().' '.$data->getComment('I1')->getText()->getPlainText());
+    }
+
     public function testDryRunSavesNothing(): void
     {
         $template = $this->template();
         $file = Sheets::xlsx(self::$dir.'/dry.xlsx', self::HEADERS, [
-            ['D-1', 'Dry one', '10', '1', 'Yes', 'Red', 'ACME', 'Walkers', '80', 'Yes', 'Steel', '', '', ''],
-            ['D-2', 'Dry two', 'x', '1', 'Yes', 'Red', 'ACME', 'Walkers', '', '', '', '', '', ''],
+            ['D-1', 'Dry one', '10', '1', 'Yes', 'Red', 'DI-ACME', 'Walkers', '80', 'Yes', 'Steel', '', '', ''],
+            ['D-2', 'Dry two', 'x', '1', 'Yes', 'Red', 'DI-ACME', 'Walkers', '', '', '', '', '', ''],
         ]);
         $run = $this->runner()->start($template, $file, dryRun: true, sync: true);
         self::assertTrue($run->dryRun);
@@ -187,7 +229,7 @@ final class ImportFlowTest extends KernelTestCase
         $template = $this->template(['batchSize' => 2]);
         $rows = [];
         for ($i = 1; $i <= 5; ++$i) {
-            $rows[] = ['M-'.$i, 'Queued '.$i, (string) (10 * $i), '1', 'Yes', 'Red', 'ACME', 'Walkers', '', '', '', '', '', ''];
+            $rows[] = ['M-'.$i, 'Queued '.$i, (string) (10 * $i), '1', 'Yes', 'Red', 'DI-ACME', 'Walkers', '', '', '', '', '', ''];
         }
         $file = Sheets::xlsx(self::$dir.'/queued.xlsx', self::HEADERS, $rows);
         $run = $this->runner()->start($template, $file);

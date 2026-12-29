@@ -10,13 +10,14 @@ use Catlyn\DataImportBundle\Mapping\FieldConverter;
 use Catlyn\DataImportBundle\Mapping\SettingsField;
 use Catlyn\DataImportBundle\Mapping\SheetHintInterface;
 use Catlyn\DataImportBundle\Mapping\Values;
+use Catlyn\DataImportBundle\Sheet\ObjectValueList;
 use Catlyn\Model\DataObject\ClassDefinition;
 use Catlyn\Model\DataObject\Concrete;
 
 /** A field of the object, also a localized field in one language. */
 final class DirectTarget extends AbstractTarget implements SheetHintInterface
 {
-    public function __construct(private readonly FieldConverter $converter)
+    public function __construct(private readonly FieldConverter $converter, private readonly ?ObjectValueList $lists = null)
     {
     }
 
@@ -66,6 +67,6 @@ final class DirectTarget extends AbstractTarget implements SheetHintInterface
         } catch (\Throwable) {
             return;
         }
-        self::hintForField($field, $this->converter, $hint);
+        self::hintForField($field, $this->converter, $hint, $this->lists);
     }
 }

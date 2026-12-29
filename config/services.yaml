@@ -43,6 +43,9 @@ services:
     Catlyn\DataImportBundle\Run\RowQueue:
         arguments: { $db: '@doctrine.dbal.default_connection' }
 
+    Catlyn\DataImportBundle\Sheet\SheetBuilder:
+        public: true
+
     Catlyn\DataImportBundle\Sheet\ObjectValueList:
         arguments: { $db: '@doctrine.dbal.default_connection' }
 

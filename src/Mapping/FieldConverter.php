@@ -64,6 +64,17 @@ class FieldConverter
         return array_values(array_map(static fn ($o) => (string) ($o['value'] ?? ''), $options));
     }
 
+    /** @return list<string>|null what an editor writes for a select-like field: the option labels (accepted like the values) */
+    public function optionLabels(Data $field): ?array
+    {
+        if (!$field instanceof Data\Select && !$field instanceof Data\Multiselect) {
+            return null;
+        }
+        $options = $field->getOptions() ?? [];
+
+        return $options === [] ? null : array_values(array_unique(array_map(static fn ($o) => (string) (($o['key'] ?? '') !== '' ? $o['key'] : ($o['value'] ?? '')), $options)));
+    }
+
     private function text(Data $field, mixed $value): ?string
     {
         if (\is_array($value)) {
