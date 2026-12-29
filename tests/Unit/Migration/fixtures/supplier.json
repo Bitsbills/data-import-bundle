@@ -1,0 +1,29 @@
+{
+    "general": {"active": true, "type": "dataImporterDataObject", "name": "supplier_acme", "description": "Products of ACME.", "group": "Supplier imports", "path": null},
+    "loaderConfig": {"type": "upload", "settings": {"uploadFilePath": "supplier_acme/upload.import"}},
+    "interpreterConfig": {"type": "xlsx", "settings": {"skipFirstRow": true, "sheetName": "Products"}},
+    "resolverConfig": {
+        "elementType": "dataObject",
+        "dataObjectClassId": "product",
+        "loadingStrategy": {"type": "supplierSku", "settings": {"dataSourceIndex": "0", "supplierCode": "acme"}},
+        "createLocationStrategy": {"type": "staticPath", "settings": {"path": "/Catalog/shop/Product/acme"}},
+        "locationUpdateStrategy": {"type": "noChange", "settings": []},
+        "publishingStrategy": {"type": "alwaysPublish", "settings": []}
+    },
+    "processingConfig": {"executionType": "sequential", "idDataIndex": "0", "doDeltaCheck": false, "doArchiveImportFile": false, "cleanup": {"doCleanup": false, "strategy": "unpublish"}},
+    "mappingConfig": [
+        {"label": "SKU", "dataSourceIndex": ["0"], "dataTarget": {"type": "direct", "settings": {"fieldName": "supplierSku", "language": "", "writeIfSourceIsEmpty": false, "writeIfTargetIsNotEmpty": true}}, "transformationPipeline": [{"type": "trim", "settings": {"mode": "both"}}]},
+        {"label": "Product name", "dataSourceIndex": ["1"], "dataTarget": {"type": "direct", "settings": {"fieldName": "name", "language": "en", "writeIfSourceIsEmpty": false, "writeIfTargetIsNotEmpty": true}}, "transformationPipeline": [{"type": "trim", "settings": {"mode": "both"}}]},
+        {"label": "Brand", "dataSourceIndex": ["2"], "dataTarget": {"type": "direct", "settings": {"fieldName": "brand", "language": "", "writeIfSourceIsEmpty": false, "writeIfTargetIsNotEmpty": true}}, "transformationPipeline": [{"type": "trim", "settings": {"mode": "both"}}, {"type": "brandByName", "settings": {"websiteCode": "shop"}}]},
+        {"label": "Category", "dataSourceIndex": ["3"], "dataTarget": {"type": "manyToManyRelation", "settings": {"fieldName": "categories", "language": "", "overwriteMode": "replace"}}, "transformationPipeline": [{"type": "explode", "settings": {"delimiter": "|"}}, {"type": "loadDataObject", "settings": {"loadStrategy": "attribute", "attributeDataObjectClassId": "category", "attributeName": "path", "attributeLanguage": ""}}]},
+        {"label": "Price", "dataSourceIndex": ["4"], "dataTarget": {"type": "direct", "settings": {"fieldName": "price", "language": "", "writeIfSourceIsEmpty": false, "writeIfTargetIsNotEmpty": true}}, "transformationPipeline": [{"type": "numeric", "settings": {"returnNullIfEmpty": true}}]},
+        {"label": "Image URLs", "dataSourceIndex": ["5"], "dataTarget": {"type": "direct", "settings": {"fieldName": "images", "language": ""}}, "transformationPipeline": [{"type": "explode", "settings": {"delimiter": "|"}}, {"type": "importAsset", "settings": {"parentFolder": "/Products"}}, {"type": "gallery", "settings": []}]},
+        {"label": "Key", "dataSourceIndex": ["0"], "dataTarget": {"type": "direct", "settings": {"fieldName": "key"}}, "transformationPipeline": [{"type": "safeKey", "settings": []}]},
+        {"label": "Max. weight", "dataSourceIndex": ["6"], "dataTarget": {"type": "classificationstore", "settings": {"fieldName": "attributes", "keyId": "3-17", "language": ""}}, "transformationPipeline": [{"type": "trim", "settings": {"mode": "both"}}, {"type": "quantityValue", "settings": {"unitSourceSelect": "static", "staticUnitSelect": "kg", "unitNullIfNoValueCheckbox": true}}]},
+        {"label": "Weight with unit", "dataSourceIndex": ["7", "8"], "dataTarget": {"type": "direct", "settings": {"fieldName": "weight"}}, "transformationPipeline": [{"type": "quantityValue", "settings": {"unitSourceSelect": "abbr"}}]},
+        {"label": "Colours", "dataSourceIndex": ["9"], "dataTarget": {"type": "classificationstoreBatch", "settings": {"fieldName": "attributes"}}, "transformationPipeline": []},
+        {"label": "Note", "dataSourceIndex": ["10"], "dataTarget": {"type": "direct", "settings": {"fieldName": "note"}}, "transformationPipeline": [{"type": "conditionalConversion", "settings": {"original": "a", "converted": "b"}}]}
+    ],
+    "executionConfig": {"scheduleType": "recurring", "cronDefinition": "0 6 * * *", "scheduledAt": ""},
+    "permissions": {"user": [{"id": 4, "name": "editor"}], "role": ["catalog"]}
+}

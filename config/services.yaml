@@ -19,6 +19,8 @@ services:
             - '../src/Mapping/SettingsField.php'
             - '../src/Mapping/Values.php'
             - '../src/Message/'
+            - '../src/Migration/Conversion.php'
+            - '../src/Migration/ConversionContext.php'
             - '../src/Migrations/'
             - '../src/Run/Run.php'
             - '../src/Schedule/CronExpression.php'

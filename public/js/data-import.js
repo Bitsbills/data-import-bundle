@@ -521,7 +521,7 @@
             h("div", {class: "cdi-head__title"},
                 manage ? input(d.name, function (v) { d.name = v; markDirty(); }, {class: "cdi-input cdi-head__name", "aria-label": "Template name"}) : h("h2", {class: "cdi-head__name", text: d.name}),
                 h("div", {class: "cdi-row"},
-                    manage ? select(state.meta.classes.map(function (c) { return {value: c.name, label: "Class: " + c.name}; }), d.className, function (v) { d.className = v; markDirty(); renderTab(); }, {style: "width:auto", "aria-label": "Class"}) : badge(d.className, "class"),
+                    manage ? select((state.meta.classes.some(function (c) { return c.name === d.className; }) ? [] : [{value: d.className, label: d.className ? "Class: " + d.className + " (not found)" : "Choose a class"}]).concat(state.meta.classes.map(function (c) { return {value: c.name, label: "Class: " + c.name}; })), d.className, function (v) { d.className = v; markDirty(); renderTab(); }, {style: "width:auto", "aria-label": "Class"}) : badge(d.className, "class"),
                     manage ? input(d.group, function (v) { d.group = v; markDirty(); }, {placeholder: "Group", style: "width:180px", "aria-label": "Group"}) : null,
                     manage ? checkbox("Active", d.active, function (v) { d.active = v; markDirty(); }) : null,
                     h("span", {id: "cdi-dirty", class: "cdi-dirty", text: state.dirty ? "Unsaved changes" : ""})
@@ -557,6 +557,14 @@
         main.appendChild(head);
         if (manage) {
             main.appendChild(h("div", {style: "margin-top:-4px"}, input(d.description, function (v) { d.description = v; markDirty(); }, {placeholder: "Description (shown in the list and the Excel sheet)", "aria-label": "Description"})));
+        }
+        var notes = (d.config.notes || []).filter(function (n) { return typeof n === "string" && n !== ""; });
+        if (notes.length) {
+            main.appendChild(h("div", {class: "cdi-callout cdi-callout--info", "data-cdi": "notes"},
+                h("b", {text: "Notes from the migration (check these, then dismiss):"}),
+                h("ul", {}, notes.map(function (n) { return h("li", {text: n}); })),
+                manage ? h("button", {class: "cdi-btn cdi-btn--small", style: "margin-top:8px", type: "button", text: "Dismiss notes", onclick: function () { d.config.notes = []; markDirty(); renderEditor(); }}) : null
+            ));
         }
         if (problems.length) {
             main.appendChild(h("div", {class: "cdi-callout cdi-callout--warning"}, h("b", {text: "Before this template can import:"}), h("ul", {}, problems.map(function (p) { return h("li", {text: p}); }))));
